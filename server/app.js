@@ -2,7 +2,7 @@ import express from 'express'
 import { resolve } from 'node:path'
 import { validateNote } from './validation.js'
 
-export function createApp(db) {
+export function createApp(db, serveFiles = true) {
   const app = express()
   const fields = 'id, title, content, created_at AS createdAt, updated_at AS updatedAt'
   const list = db.prepare(`SELECT ${fields} FROM notes ORDER BY updated_at DESC, id DESC`)
@@ -24,13 +24,13 @@ export function createApp(db) {
     }
     next()
   })
-  app.get('/api/health', (req, res) => {
-    db.prepare('SELECT id FROM notes LIMIT 1').get()
+  app.get('/api/health', async (req, res) => {
+    await db.prepare('SELECT id FROM notes LIMIT 1').get()
     res.json({ ok: true })
   })
-  app.get('/api/notes', (req, res) => res.json(list.all()))
-  app.get('/api/notes/:id', (req, res) => {
-    const note = read.get(req.params.id)
+  app.get('/api/notes', async (req, res) => res.json(await list.all()))
+  app.get('/api/notes/:id', async (req, res) => {
+    const note = await read.get(req.params.id)
     return note ? res.json(note) : missing(res)
   })
 
@@ -46,22 +46,22 @@ export function createApp(db) {
     next()
   }
   const parseNote = [requireJson, express.json({ limit: '128kb' }), validate]
-  app.post('/api/notes', parseNote, (req, res) => {
+  app.post('/api/notes', parseNote, async (req, res) => {
     const now = new Date().toISOString()
-    const note = insert.get(req.body.title.trim(), req.body.content, now, now)
+    const note = await insert.get(req.body.title.trim(), req.body.content, now, now)
     res.location('/api/notes/' + note.id).status(201).json(note)
   })
-  app.put('/api/notes/:id', parseNote, (req, res) => {
+  app.put('/api/notes/:id', parseNote, async (req, res) => {
     const now = new Date().toISOString()
-    const note = update.get(req.body.title.trim(), req.body.content, now, req.params.id)
+    const note = await update.get(req.body.title.trim(), req.body.content, now, req.params.id)
     return note ? res.json(note) : missing(res)
   })
-  app.delete('/api/notes/:id', (req, res) => {
-    if (!remove.run(req.params.id).changes) return missing(res)
+  app.delete('/api/notes/:id', async (req, res) => {
+    if (!(await remove.run(req.params.id)).changes) return missing(res)
     res.status(204).end()
   })
   app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown API route.' }))
-  app.use(express.static(resolve(import.meta.dirname, '../dist')))
+  if (serveFiles) app.use(express.static(resolve(import.meta.dirname, '../dist')))
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err)
     const messages = {
