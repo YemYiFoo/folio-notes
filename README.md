@@ -1,5 +1,7 @@
 # Folio
 
+[**Open the live demo**](https://folio-notes-yemyifoo.celestialmanta32.chatgpt.site)
+
 Folio is a small, shared notebook. Write a plain-text note, save it, and open it again from the list. The most recently edited note appears first. On a phone, **Back to notes** returns to the list.
 
 **Shared demo** · Anyone who can reach the app can read, edit or delete notes. Use sample text.
@@ -52,7 +54,13 @@ Open the same local URL. Use `docker stop folio-notes` and `docker start folio-n
 
 POST and PUT take a JSON object such as `{"title":"Weekend market","content":"Buy tea\nBring a bag"}`. The server trims the title (1–100 UTF-16 code units) and preserves content spacing and line breaks (up to 10,000 units, with some nonblank text). The ID and both UTC timestamps come from the server. Errors have a readable `error` field.
 
-This app uses one server and one SQLite file. Everyone shares the collection, and the last successful save wins if two people edit a note. A draft lives in its open tab until you save or discard it. If a connection drops during a save, use **Refresh list** to check what reached the server before trying again.
+Everyone shares the collection, and the last successful save wins if two people edit a note. A draft lives in its open tab until you save or discard it. If a connection drops during a save, use **Refresh list** to check what reached the server before trying again.
+
+## Live deployment
+
+The demo runs on ChatGPT Sites using a Cloudflare Worker and D1, a hosted SQLite database. The Vue app and Express routes are the same as in the local version. Locally, Node opens a file. Online, `hosting/worker.js` sends the same SQL to D1 and adapts the results for Express. The routes use `await` because the hosted database responds asynchronously.
+
+To build the hosted version after `npm ci`, run `node hosting/build.js`. This bundles the Vue assets and Express API in `dist/server/index.js`. The Worker needs Node.js compatibility and a D1 binding named `DB` with the schema in `drizzle/0000_notes.sql`. The local and Docker versions use their own SQLite files and need no cloud account.
 
 ## Development Process
 
